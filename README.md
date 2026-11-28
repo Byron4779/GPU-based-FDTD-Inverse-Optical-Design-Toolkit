@@ -87,11 +87,12 @@ result = run_tmz_scattering_2d(
 
 ## 逆向设计接口与收敛状态
 
-当前逆向设计接口位于 `fdtdz_jax.inverse_design`，主要面向 **2D TMz JAX
-ADE**。接口采用 `DesignParameters`、`DesignRegion`、`ObjectiveQuantity`
-和 `InverseDesignProblem` 组织问题，并用 JAX 反向自动微分计算离散伴随
-梯度。二维设计区可以使用 `Lossless`、`Debye`、`Lorentz`、`Drude` 和
-`Multipole` 材料。
+当前逆向设计接口位于 `fdtdz_jax.inverse_design`，包括 **2D TMz JAX ADE**
+路径和以 `Simulation3D` 为输入、在三维全矢量模型中优化二维图案的通用路径。
+接口采用 `DesignParameters`、`DesignRegion`、`ObjectiveQuantity` 和
+`InverseDesignProblem` 组织问题，并用 JAX 反向自动微分计算离散伴随梯度。
+设计区可以使用 `Lossless`、`Debye`、`Lorentz`、`Drude` 和 `Multipole`
+材料。
 
 已实现的目标量和优化入口包括：
 
@@ -100,7 +101,7 @@ ADE**。接口采用 `DesignParameters`、`DesignRegion`、`ObjectiveQuantity`
 - `ProbeEnergy`：窗口内探针的均方幅值。
 - `SingleFrequencyTransmission`：用 Hann 窗 DFT 和空单元参考场归一化的
   单频复透射系数 `t(f0)`。
-- `phase_180_constraints`：控制复透射相位差达到 180°。
+- `phase_constraints`：控制复透射相位达到任意指定目标。
 - `minimize_lbfgsb`：无约束可微目标。
 - `minimize_slsqp`、`minimize_slsqp_beta_continuation`：含物理约束和
   设计域约束的连续密度优化。
@@ -108,6 +109,16 @@ ADE**。接口采用 `DesignParameters`、`DesignRegion`、`ObjectiveQuantity`
   二值优化及实测翻转清理。
 
 当前收敛证据应按工作流区分：
+
+核心库只保留材料中性的建模与优化 API。金–空气二维约束、随机金种子、Ag
+FP-MIM 层厚和材料文件都位于 `examples/`；三维器件通过
+`build_planar_pattern_problem(Simulation3D, ...)` 接入逆设计。
+
+三层边界如下：
+
+- `fdtdz_jax`：材料、FDTD/ADE、通用几何、通用目标和优化器；
+- `fdtdz_jax.inverse_design`：与具体材料名称无关的设计区、约束与问题封装；
+- `examples/`：金、Ag、MIM、圆柱、周期、层厚和目标波长等具体器件配方。
 
 | 工作流 | 目标 | 当前已验证状态 |
 | --- | --- | --- |
@@ -252,7 +263,7 @@ CUDA Toolkit 和 GPU 型号。相关说明见
 
 ## 当前限制
 
-- 逆向设计目前只覆盖二维 TMz。
+- 成熟的逆设计工作流仍是二维 TMz；平面 Ag FP-MIM 三维路径目前只用于能力验证 smoke test。
 - 宽带同时约束相位与透射、多目标 Pareto 优化、鲁棒性和加工公差优化尚未
   形成稳定工作流。
 - 严格二值优化使用直线估计器生成候选方向，真实有限差分仿真仍是最终判据；
@@ -301,3 +312,38 @@ Meep 的 GPL 源码。
 - [三维斜入射](docs/oblique_incidence_3d.md)
 - [GPU 环境验证](docs/gpu_validation.md)
 - [JAX GPU 性能分析](docs/jax_gpu_profiling.md)
+- [核心库与示例分层迁移](docs/core_example_separation_todo.md)
+
+## Planar-pattern FP-MIM inverse-design smoke test
+
+The original 2D TMz inverse-design API remains available. A separate planar
+3D path now broadcasts an x-y binary Ag pattern through a fixed z slab in the
+full-vector JAX Yee-ADE solver.
+
+```powershell
+$env:PYTHONPATH = "src"
+$env:FDTDZ_MIM_PLATFORM = "cuda"
+python examples/planar_ag_mim/check_environment.py
+python examples/planar_ag_mim_3d.py
+```
+
+JAX CUDA wheels are installed inside the CUDA-enabled WSL2/Linux kernel, not
+the native Windows Anaconda kernel:
+
+```bash
+export FDTDZ_BUILD_CUDA=0
+python -m pip install -e ".[cuda12]"
+```
+
+Use `FDTDZ_MIM_PLATFORM=cpu` and restart the kernel/process to switch this
+example to CPU.
+
+This command uses three patterns extracted from the supplied paper, a
+reproducible Hagemann-silver multipole HDF5 file, exact binary endpoints at
+every FDTD evaluation, and an independent fresh-binary replay. It produces
+`inverse_design_planar_ag_mim_3d.npz`, a JSON summary, and a PNG with patterns,
+objective history, spectra, and x-z/y-z field sections.
+
+Configuration, extraction metadata, material accuracy, results, and
+limitations are documented in
+[Planar-Pattern Inverse Design](docs/planar_ag_mim_3d.md).

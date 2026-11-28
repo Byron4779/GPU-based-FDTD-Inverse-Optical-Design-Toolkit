@@ -106,6 +106,13 @@ setup(
         "plot": ["matplotlib>=3.5"],
         "hdf5": ["h5py>=3.8,<4"],
         "fit": ["scipy>=1.10,<2"],
+        "pdf-extract": ["pymupdf>=1.24"],
+        # Official JAX CUDA wheels are installed in Linux/WSL environments.
+        # Native Windows keeps the CPU backend and uses the same CUDA-enabled
+        # WSL kernel as the complex-permittivity example.
+        "cuda12": [
+            "jax[cuda12]>=0.4.32,<0.7; sys_platform == 'linux'"
+        ],
     },
     ext_modules=extensions,
     cmdclass={"build_ext": CMakeBuildExt},

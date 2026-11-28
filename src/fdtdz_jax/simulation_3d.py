@@ -1,4 +1,4 @@
-"""High-level configuration API for patterned x-y metasurface simulations.
+"""High-level configuration API for periodic x-y three-dimensional devices.
 
 Coordinates use the same normalized units as the lower-level Yee solver.  A
 geometry is sampled independently at the Ex, Ey and Ez nodes; later geometry
@@ -16,8 +16,12 @@ from .materials import Drude
 from .materials import Lorentz
 from .materials import Lossless
 from .materials import Multipole
-from .metasurface_3d import huygens_plane_source
-from .scattering_workflow_3d import run_metasurface_scattering_3d
+from .sources_3d import huygens_plane_source
+from .scattering_workflow_3d import run_periodic_scattering_3d
+from ._spatial import material_name as _material_name
+from ._spatial import positive_finite as _positive_finite
+from ._spatial import real_tuple as _real_tuple
+from ._spatial import yee_coordinates as _yee_coordinates
 
 
 _SUPPORTED_MATERIALS = (Lossless, Debye, Lorentz, Drude, Multipole)
@@ -28,45 +32,6 @@ _COMPONENT_NAMES = {"Ex": ("electric", 0), "Ey": ("electric", 1),
                     "Dz": ("displacement", 2),
                     "Px": ("polarization", 0), "Py": ("polarization", 1),
                     "Pz": ("polarization", 2)}
-_YEE_OFFSETS = ((0.5, 0.0, 0.0), (0.0, 0.5, 0.0), (0.0, 0.0, 0.5))
-
-
-def _positive_finite(name, value):
-  if isinstance(value, (bool, np.bool_)) or not isinstance(
-      value, (int, float, np.integer, np.floating)):
-    raise TypeError(f"{name} must be a real number.")
-  value = float(value)
-  if not math.isfinite(value) or value <= 0.0:
-    raise ValueError(f"{name} must be finite and greater than zero.")
-  return value
-
-
-def _real_tuple(name, value, length, positive=False):
-  try:
-    values = tuple(value)
-  except TypeError as error:
-    raise TypeError(f"{name} must contain {length} real values.") from error
-  if len(values) != length:
-    raise ValueError(f"{name} must contain {length} values.")
-  result = []
-  for item in values:
-    if isinstance(item, (bool, np.bool_)) or not isinstance(
-        item, (int, float, np.integer, np.floating)):
-      raise TypeError(f"{name} must contain real values.")
-    item = float(item)
-    if not math.isfinite(item) or (positive and item <= 0.0):
-      qualifier = "finite positive" if positive else "finite"
-      raise ValueError(f"{name} must contain {qualifier} values.")
-    result.append(item)
-  return tuple(result)
-
-
-def _material_name(value):
-  if not isinstance(value, str) or not value.strip():
-    raise ValueError("material must be a non-empty material name.")
-  return value.strip()
-
-
 def _refinement_factor(value):
   if isinstance(value, (bool, np.bool_)) or not isinstance(
       value, (int, np.integer)):
@@ -298,13 +263,6 @@ class FrequencyMonitor3D:
       window = np.array(window, copy=True)
     object.__setattr__(self, "frequencies", frequencies)
     object.__setattr__(self, "window", window)
-
-
-def _yee_coordinates(grid, component):
-  offsets = _YEE_OFFSETS[component]
-  return tuple(
-      (np.arange(count, dtype=float) + offset) * spacing
-      for count, spacing, offset in zip(grid.shape, grid.spacing, offsets))
 
 
 def _axis_distance(coordinates, center, extent, periodic):
@@ -618,6 +576,14 @@ class Simulation3D:
   def geometries(self):
     return tuple(self._geometries)
 
+  @property
+  def source(self):
+    return self._source
+
+  @property
+  def monitors(self):
+    return self._monitors
+
   def add_material(self, name, material):
     name = _material_name(name)
     if name in self._materials:
@@ -930,7 +896,7 @@ class Simulation3D:
     source = self._source.build(self.grid, self.dtype, self.boundary.bloch_wavevector,
                                 next(iter(self._materials.values())).eps_r)
     material_values = tuple(self._materials.values())
-    scattering = run_metasurface_scattering_3d(
+    scattering = run_periodic_scattering_3d(
         material_values, reference, device,
         self.grid.dx, self.grid.dy, self.grid.dz, self.grid.dt, source,
         reflection_probe_z=self._monitors.reflection_z,

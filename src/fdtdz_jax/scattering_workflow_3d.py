@@ -1,4 +1,4 @@
-"""Reference/device scattering workflow for a patterned x-y metasurface."""
+"""Reference/device scattering workflow for a periodic x-y device."""
 
 from dataclasses import dataclass
 
@@ -6,7 +6,7 @@ import numpy as np
 
 from .diffraction_3d import DiffractionSpectrum3D
 from .diffraction_3d import diffraction_spectrum_3d
-from .metasurface_3d import HuygensPlaneSource3D
+from .sources_3d import HuygensPlaneSource3D
 from .jax_yee_ade_3d import jax_material_grid_3d
 from .jax_yee_ade_3d import jax_yee_ade_3d_state
 from .jax_yee_ade_3d import numpy_yee_ade_3d_state
@@ -280,4 +280,18 @@ def run_metasurface_scattering_3d(
       field_snapshots=field_snapshots, frequency_fields=frequency_fields)
 
 
-__all__ = ["MetasurfaceScatteringResult3D", "run_metasurface_scattering_3d"]
+PeriodicScatteringResult3D = MetasurfaceScatteringResult3D
+
+
+def run_periodic_scattering_3d(*args, **kwargs):
+    """Neutral alias for the periodic x-y reference/device workflow."""
+
+    return run_metasurface_scattering_3d(*args, **kwargs)
+
+
+__all__ = [
+    "MetasurfaceScatteringResult3D",
+    "PeriodicScatteringResult3D",
+    "run_metasurface_scattering_3d",
+    "run_periodic_scattering_3d",
+]

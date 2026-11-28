@@ -40,6 +40,7 @@ repo_root = next(
     if (path / "examples" / "gold_rakic_1998.h5").exists()
 )
 sys.path.insert(0, str(repo_root / "src"))
+sys.path.insert(0, str(repo_root))
 
 import jax
 jax.config.update("jax_enable_x64", True)
@@ -57,14 +58,16 @@ from fdtdz_jax import (
     binary_flip_local_search,
     binary_topology_metrics,
     density_metrics,
-    effective_thickness_constraints,
-    metal_volume_fraction_constraints,
+    material_volume_fraction_constraints,
     minimize_binary_ste,
-    phase_180_constraints,
     read_material,
-    sparse_random_design,
     transmission_metrics,
 )
+from examples.inverse_design_2d_gold.constraints import (
+    effective_thickness_constraints,
+    phase_180_constraints,
+)
+from examples.inverse_design_2d_gold.model import sparse_random_design
 from fdtdz_jax.materials import Lossless
 from fdtdz_jax.metasurface_2d import gaussian_sine_pulse, huygens_current_waveforms
 from fdtdz_jax.yee_ade_2d import prepare_material_grid_2d, prepare_y_cpml
@@ -216,7 +219,7 @@ def make_problem(volume_max, rho0, reference_transmission=None):
         y1=design_y0 + grid_size[1],
     )
     design_constraints = (
-        *metal_volume_fraction_constraints(minimum=0.0, maximum=volume_max),
+        *material_volume_fraction_constraints(minimum=0.0, maximum=volume_max),
         *effective_thickness_constraints(minimum=2.0, maximum=4.0),
     )
     problem = InverseDesignProblem(
@@ -344,6 +347,7 @@ def run_binary_case(volume_max):
         )
     metrics = transmission_metrics(
         coefficient,
+        target_phase_degrees=180.0,
         amplitude_floor=AMPLITUDE_FLOOR,
     )
     print(
@@ -428,13 +432,14 @@ def validate_binary_case(case):
     binary_coefficient = complex(binary_problem.evaluate_quantities()[0])
     binary_transmission = transmission_metrics(
         binary_coefficient,
+        target_phase_degrees=180.0,
         amplitude_floor=AMPLITUDE_FLOOR,
     )
     binary_density = density_metrics(rho_binary)
     binary_topology = binary_topology_metrics(rho_binary)
 
     volume_ok = (
-        binary_topology.metal_fraction
+        binary_topology.material_fraction
         <= case["volume_max"] + 1e-12
     )
     thickness_ok = 2.0 <= binary_density.effective_thickness <= 4.0
@@ -443,7 +448,7 @@ def validate_binary_case(case):
         case["max_constraint_violation"] <= PHASE_RESIDUAL_TOLERANCE
     )
     feature_ok = (
-        binary_topology.minimum_metal_feature >= MIN_FEATURE_CELLS
+        binary_topology.minimum_material_feature >= MIN_FEATURE_CELLS
     )
     valid = all(
         (
@@ -463,11 +468,11 @@ def validate_binary_case(case):
         f"T={binary_transmission.transmittance:.6f}, "
         f"phase={binary_transmission.phase_degrees:+.3f} deg, "
         f"phase_error={binary_transmission.phase_error_degrees:.3f} deg, "
-        f"Au={binary_topology.metal_fraction:.4f}, "
+        f"Au={binary_topology.material_fraction:.4f}, "
         f"H_eff={binary_density.effective_thickness:.3f}, "
-        f"min_feature={binary_topology.minimum_metal_feature} cells, "
-        f"Au_components={binary_topology.metal_components}, "
-        f"air_components={binary_topology.air_components}, "
+        f"min_feature={binary_topology.minimum_material_feature} cells, "
+        f"Au_components={binary_topology.material_components}, "
+        f"air_components={binary_topology.background_components}, "
         f"VALID={valid}"
     )
     return {
@@ -506,10 +511,10 @@ for case in binary_cases:
             binary["transmission"].phase_degrees,
             binary["transmission"].phase_error_degrees,
             case["max_constraint_violation"],
-            binary["topology"].metal_fraction,
+            binary["topology"].material_fraction,
             binary["density"].gray_fraction,
-            binary["topology"].minimum_metal_feature,
-            binary["topology"].metal_components,
+            binary["topology"].minimum_material_feature,
+            binary["topology"].material_components,
             binary["valid"],
         )
     )

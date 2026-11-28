@@ -1,11 +1,20 @@
-include README.md LICENSE *.toml CMakeLists.txt
+include README.md LICENSE *.toml CMakeLists.txt requirements-mim-cuda12.txt
+include matplotlibrc
 include *.ipynb
 recursive-include src *.py *.ptx
 recursive-include cuda *.h *.cc *.cu CMakeLists.txt
-recursive-include examples *.py
+recursive-include examples *.py *.sh *.h5 *.json *.npz *.png
+recursive-include examples/data *.csv
 include docs/material_fitting.md
 include docs/oblique_incidence_3d.md docs/jax_gpu_profiling.md
 include docs/gpu_validation.md
+include docs/planar_ag_mim_3d.md
+include docs/core_example_separation_todo.md
+include inverse_design_planar_ag_mim_3d.npz
+include inverse_design_planar_ag_mim_3d.json
+include inverse_design_planar_ag_mim_3d.png
+include inverse_design_planar_ag_mim_40grid_reference.npz
+include inverse_design_planar_ag_mim_40grid_reference.json
 recursive-include tests *.py
 recursive-include tools *.py
 global-exclude *.py[cod] *.so *.pyd

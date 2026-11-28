@@ -1,0 +1,74 @@
+{
+  "material_file": "examples\\silver_hagemann_1975.h5",
+  "material": {
+    "model": "multipole",
+    "eps_inf": 1.0,
+    "poles": [
+      {
+        "model": "drude",
+        "plasma_frequency": 3.737722768345206,
+        "collision_frequency": 0.013777772347295231
+      }
+    ]
+  },
+  "normalization": {
+    "length_unit_m": 8e-08,
+    "units": "normalized",
+    "interpolation": "none; analytic ADE evaluation at target samples"
+  },
+  "source": {
+    "authors": "H.-J. Hagemann, W. Gudat, and C. Kunz",
+    "title": "Optical constants from the far infrared to the x-ray region: Mg, Al, Cu, Ag, Au, Bi, C, and Al2O3",
+    "journal": "Journal of the Optical Society of America 65, 742-744 (1975)",
+    "doi": "10.1364/JOSA.65.000742",
+    "database_entry": "Ag/nk/Hagemann (refractiveindex.info)",
+    "database_license": "CC0 1.0 public domain dedication",
+    "source_wavelength_range_um": [
+      0.4133,
+      12.4
+    ],
+    "fit_wavelength_range_um": [
+      2.48,
+      12.4
+    ],
+    "target_wavelength_um": 5.63
+  },
+  "fit": {
+    "method": "existing fit_passive_material with a fixed Drude pole and eps_inf=1; collision frequency selected by bounded scalar search",
+    "complex_rms_error": 48.03159098441924,
+    "real_rms_error": 11.433687559844397,
+    "imaginary_rms_error": 46.650879105097296,
+    "maximum_absolute_error": 92.57981586625026,
+    "maximum_relative_error": 0.044157819150055
+  },
+  "samples": [
+    {
+      "wavelength_um": 6.199,
+      "epsilon_real": -2080.4130360000004,
+      "epsilon_imag": 259.7588,
+      "fit_real": -2064.174790690262,
+      "fit_imag": 350.9034196716491
+    },
+    {
+      "wavelength_um": 4.133000000000001,
+      "epsilon_real": -928.259079,
+      "epsilon_imag": 86.071,
+      "fit_real": -931.5393442659928,
+      "fit_imag": 105.6432415083894
+    },
+    {
+      "wavelength_um": 3.100000000000001,
+      "epsilon_real": -523.583719,
+      "epsilon_imag": 41.6322,
+      "fit_real": -526.5619636765916,
+      "fit_imag": 44.827479347138905
+    },
+    {
+      "wavelength_um": 2.4800000000000004,
+      "epsilon_real": -352.99243900000005,
+      "epsilon_imag": 25.154400000000003,
+      "fit_real": -337.51322220597604,
+      "fit_imag": 23.01105162535833
+    }
+  ]
+}

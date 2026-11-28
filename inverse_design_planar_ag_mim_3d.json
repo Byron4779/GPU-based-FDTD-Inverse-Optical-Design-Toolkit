@@ -1,0 +1,88 @@
+{
+  "success": true,
+  "selected_pattern": "fig11a_double_peak",
+  "design_grid": [
+    8,
+    8
+  ],
+  "target_wavelength_m": 5.6299999999999995e-06,
+  "initial_objective": -0.4931975265807763,
+  "final_objective": -0.5565193846951542,
+  "objective_delta": -0.06332185811437785,
+  "independent_objective": -0.5565193846951542,
+  "replay_error": 0.0,
+  "initial_metrics": {
+    "absorption": 0.4931975265807843,
+    "reflection": 0.2114413896805856,
+    "transmission": 0.2953610837386301,
+    "fill_fraction": 0.625,
+    "edge_fraction": 0.296875
+  },
+  "final_metrics": {
+    "absorption": 0.5565193846951597,
+    "reflection": 0.22332325266000844,
+    "transmission": 0.22015736264483188,
+    "fill_fraction": 0.671875,
+    "edge_fraction": 0.34375
+  },
+  "flat_ag_metrics": {
+    "absorption": 0.5858773889304631,
+    "reflection": 0.3724388567375281,
+    "transmission": 0.041683754332008806,
+    "fill_fraction": 1.0,
+    "edge_fraction": 0.0
+  },
+  "literature_baselines": {
+    "fig8b_bars": {
+      "figure": "Fig. 8(b)",
+      "page": 11,
+      "metrics": {
+        "absorption": -0.05265909729175344,
+        "reflection": 0.018147145756233808,
+        "transmission": 1.0345119515355197,
+        "fill_fraction": 0.078125,
+        "edge_fraction": 0.09375
+      },
+      "components": 1,
+      "runtime_s": 0.8972368999384344,
+      "finite": false
+    },
+    "fig10a_double_peak": {
+      "figure": "Fig. 10(a)",
+      "page": 14,
+      "metrics": {
+        "absorption": 0.4336074981878347,
+        "reflection": 0.19317572610511832,
+        "transmission": 0.373216775707047,
+        "fill_fraction": 0.578125,
+        "edge_fraction": 0.1875
+      },
+      "components": 2,
+      "runtime_s": 0.8829232999123633,
+      "finite": true
+    },
+    "fig11a_double_peak": {
+      "figure": "Fig. 11(a)",
+      "page": 14,
+      "metrics": {
+        "absorption": 0.4931975265807843,
+        "reflection": 0.2114413896805856,
+        "transmission": 0.2953610837386301,
+        "fill_fraction": 0.625,
+        "edge_fraction": 0.296875
+      },
+      "components": 1,
+      "runtime_s": 0.9207919999025762,
+      "finite": true
+    }
+  },
+  "ste_steps": 2,
+  "accepted_flips": [
+    8,
+    63,
+    7
+  ],
+  "device": "TFRT_CPU_0",
+  "runtime_s": 46.00545200007036,
+  "limitations": "Capability smoke test only; the coarse grid and short run do not reproduce the paper's absorption performance."
+}

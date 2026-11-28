@@ -1,0 +1,15 @@
+{
+  "success": true,
+  "pattern": "fig11a_double_peak",
+  "pattern_shape": [
+    40,
+    40
+  ],
+  "objective": -0.5324049259467464,
+  "absorption": 0.5324049259467464,
+  "reflection": 0.22834778169110473,
+  "transmission": 0.23924729236214895,
+  "fill_fraction": 0.619375,
+  "device": "TFRT_CPU_0",
+  "runtime_s": 4.881752100307494
+}

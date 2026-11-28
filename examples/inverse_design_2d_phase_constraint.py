@@ -20,6 +20,7 @@ import jax.numpy as jnp
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fdtdz_jax import (  # noqa: E402
     DesignParameters,
@@ -27,8 +28,8 @@ from fdtdz_jax import (  # noqa: E402
     InverseDesignProblem,
     SingleFrequencyTransmission,
     minimize_slsqp,
-    phase_180_constraints,
 )
+from examples.inverse_design_2d_gold.constraints import phase_180_constraints  # noqa: E402
 from fdtdz_jax.materials import Lossless  # noqa: E402
 from fdtdz_jax.metasurface_2d import (  # noqa: E402
     gaussian_sine_pulse,

@@ -1,0 +1,8 @@
+# JAX CUDA 12 runtime for the planar Ag FP-MIM example.
+# Run this inside Linux or WSL2, not native Windows.
+# Install the repository itself with FDTDZ_BUILD_CUDA=0; this file only
+# configures the JAX backend and plotting/material dependencies.
+jax[cuda12]>=0.4.32,<0.7
+h5py>=3.8,<4
+matplotlib>=3.5
+scipy>=1.10,<2

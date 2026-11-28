@@ -52,43 +52,36 @@ class DesignConstraint:
             raise TypeError("design constraint name must be a string.")
 
 
-def phase_180_constraints(
+def phase_constraints(
+    target_phase_degrees: float,
     amplitude_floor: float = 1e-6,
     power_limit: float = 1.0,
-    numerical_epsilon: float = 1e-12,
 ) -> Tuple[ScalarConstraint, ScalarConstraint, ScalarConstraint]:
-    """Return constraints for a 180-degree, nonzero, passive transmission.
+    """Return constraints for a target phase and passive transmission.
 
-    The normalized equality ``1 + Re(t)/(|t|+eps)`` is zero only when the
-    complex transmission coefficient lies on the negative real axis. Its scale
-    does not shrink with transmission amplitude, so reducing transmission
-    cannot make the phase residual look smaller. A separate minimum-amplitude
-    inequality rejects ``t=0``, where phase is undefined. The third constraint
-    bounds transmittance by ``power_limit``.
-
-    Delay and advance by 180 degrees are intentionally indistinguishable at a
-    single frequency because they differ by one full optical period.
+    The equality is the wrapped complex phase residual. A minimum-amplitude
+    inequality rejects zero transmission, and the third constraint bounds
+    transmitted power.
     """
 
+    target_phase_degrees = float(target_phase_degrees)
     amplitude_floor = float(amplitude_floor)
     power_limit = float(power_limit)
-    numerical_epsilon = float(numerical_epsilon)
+    if not math.isfinite(target_phase_degrees):
+        raise ValueError("target_phase_degrees must be finite.")
     if not math.isfinite(amplitude_floor) or amplitude_floor <= 0.0:
         raise ValueError("amplitude_floor must be finite and positive.")
     if not math.isfinite(power_limit) or power_limit <= 0.0:
         raise ValueError("power_limit must be finite and positive.")
-    if not math.isfinite(numerical_epsilon) or numerical_epsilon <= 0.0:
-        raise ValueError("numerical_epsilon must be finite and positive.")
 
+    target = jnp.asarray(target_phase_degrees * math.pi / 180.0)
     return (
         ScalarConstraint(
             function=lambda transmission, *_quantities: (
-                1.0
-                + jnp.real(transmission)
-                / (jnp.abs(transmission) + jnp.asarray(numerical_epsilon))
+                1.0 - jnp.cos(jnp.angle(transmission) - target)
             ),
             kind="eq",
-            name="phase_180",
+            name="phase_target",
         ),
         ScalarConstraint(
             function=lambda transmission, *_quantities: (
@@ -107,7 +100,7 @@ def phase_180_constraints(
     )
 
 
-def metal_volume_fraction_constraints(
+def material_volume_fraction_constraints(
     minimum: float = 0.0,
     maximum: Optional[float] = 1.0,
 ) -> Tuple[DesignConstraint, ...]:
@@ -128,7 +121,7 @@ def metal_volume_fraction_constraints(
                 jnp.mean(rho_projected) - minimum
             ),
             kind="ineq",
-            name="metal_volume_fraction_min",
+            name="material_volume_fraction_min",
         )
     ]
     if maximum < 1.0:
@@ -138,129 +131,19 @@ def metal_volume_fraction_constraints(
                     maximum - jnp.mean(rho_projected)
                 ),
                 kind="ineq",
-                name="metal_volume_fraction_max",
+                name="material_volume_fraction_max",
             )
         )
     return tuple(constraints)
 
 
-def effective_thickness_constraints(
-    minimum: float,
-    maximum: float,
-) -> Tuple[DesignConstraint, ...]:
-    """Constrain ``sum_y(mean_x(rho_projected))`` in grid cells."""
-
-    minimum = float(minimum)
-    maximum = float(maximum)
-    if (
-        not math.isfinite(minimum)
-        or not math.isfinite(maximum)
-        or minimum < 0.0
-        or minimum > maximum
-    ):
-        raise ValueError(
-            "effective thickness bounds must be finite with 0 <= minimum <= maximum."
-        )
-    return (
-        DesignConstraint(
-            function=lambda rho_projected: (
-                jnp.sum(jnp.mean(rho_projected, axis=0)) - minimum
-            ),
-            kind="ineq",
-            name="effective_thickness_min",
-        ),
-        DesignConstraint(
-            function=lambda rho_projected: (
-                maximum - jnp.sum(jnp.mean(rho_projected, axis=0))
-            ),
-            kind="ineq",
-            name="effective_thickness_max",
-        ),
-    )
-
-
-def effective_area_constraints(
-    minimum: float,
-    maximum: float,
-) -> Tuple[DesignConstraint, ...]:
-    """Constrain ``sum(rho_projected)`` in grid-cell units."""
-
-    minimum = float(minimum)
-    maximum = float(maximum)
-    if (
-        not math.isfinite(minimum)
-        or not math.isfinite(maximum)
-        or minimum < 0.0
-        or minimum > maximum
-    ):
-        raise ValueError(
-            "effective area bounds must be finite with 0 <= minimum <= maximum."
-        )
-    return (
-        DesignConstraint(
-            function=lambda rho_projected: (
-                jnp.sum(rho_projected) - minimum
-            ),
-            kind="ineq",
-            name="effective_area_min",
-        ),
-        DesignConstraint(
-            function=lambda rho_projected: (
-                maximum - jnp.sum(rho_projected)
-            ),
-            kind="ineq",
-            name="effective_area_max",
-        ),
-    )
-
-
-def aspect_ratio_constraints(
-    minimum: float,
-    maximum: float,
-) -> Tuple[DesignConstraint, ...]:
-    """Constrain effective width divided by effective thickness."""
-
-    minimum = float(minimum)
-    maximum = float(maximum)
-    if (
-        not math.isfinite(minimum)
-        or not math.isfinite(maximum)
-        or minimum <= 0.0
-        or minimum > maximum
-    ):
-        raise ValueError(
-            "aspect ratio bounds must be finite and 0 < minimum <= maximum."
-        )
-
-    def aspect_ratio(rho_projected):
-        thickness = jnp.sum(jnp.mean(rho_projected, axis=0))
-        width = jnp.sum(jnp.mean(rho_projected, axis=1))
-        return width / jnp.maximum(thickness, jnp.asarray(1e-12))
-
-    return (
-        DesignConstraint(
-            function=lambda rho_projected: (
-                aspect_ratio(rho_projected) - minimum
-            ),
-            kind="ineq",
-            name="aspect_ratio_min",
-        ),
-        DesignConstraint(
-            function=lambda rho_projected: (
-                maximum - aspect_ratio(rho_projected)
-            ),
-            kind="ineq",
-            name="aspect_ratio_max",
-        ),
-    )
+metal_volume_fraction_constraints = material_volume_fraction_constraints
 
 
 __all__ = [
     "DesignConstraint",
     "ScalarConstraint",
-    "aspect_ratio_constraints",
-    "effective_area_constraints",
-    "effective_thickness_constraints",
     "metal_volume_fraction_constraints",
-    "phase_180_constraints",
+    "material_volume_fraction_constraints",
+    "phase_constraints",
 ]

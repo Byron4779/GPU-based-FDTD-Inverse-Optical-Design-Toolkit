@@ -301,24 +301,6 @@ def filtered_projected(
     return x
 
 
-def sparse_random_design(
-    grid_size: Tuple[int, int],
-    target_fraction: float = 0.3,
-    seed: int = 0,
-    dtype=np.float64,
-):
-    """Return a Bernoulli air/gold seed with the requested metal fraction."""
-
-    nx, ny = (int(value) for value in grid_size)
-    target_fraction = float(target_fraction)
-    if nx < 1 or ny < 1:
-        raise ValueError("grid_size entries must be positive.")
-    if not 0.0 < target_fraction < 1.0:
-        raise ValueError("target_fraction must be strictly between zero and one.")
-    rng = np.random.default_rng(int(seed))
-    return (rng.random((nx, ny)) < target_fraction).astype(dtype)
-
-
 @dataclass
 class DesignParameters:
     """Design variables and their material interpolation.
@@ -419,6 +401,5 @@ __all__ = [
     "conic_filter",
     "cylindrical_filter",
     "gaussian_filter",
-    "sparse_random_design",
     "tanh_projection",
 ]

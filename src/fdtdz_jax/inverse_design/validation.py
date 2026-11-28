@@ -21,28 +21,59 @@ class TransmissionMetrics:
 
 @dataclass(frozen=True)
 class DensityMetrics:
-    metal_fraction: float
+    material_fraction: float
     gray_fraction: float
     effective_area: float
     effective_width: float
     effective_thickness: float
     aspect_ratio: float
 
+    @property
+    def metal_fraction(self):
+        """Backward-compatible alias for ``material_fraction``."""
+
+        return self.material_fraction
+
 
 @dataclass(frozen=True)
 class BinaryTopologyMetrics:
-    metal_fraction: float
-    air_fraction: float
-    minimum_metal_feature: int
-    minimum_air_feature: int
-    metal_components: int
-    air_components: int
+    material_fraction: float
+    background_fraction: float
+    minimum_material_feature: int
+    minimum_background_feature: int
+    material_components: int
+    background_components: int
+
+    @property
+    def metal_fraction(self):
+        return self.material_fraction
+
+    @property
+    def air_fraction(self):
+        return self.background_fraction
+
+    @property
+    def minimum_metal_feature(self):
+        return self.minimum_material_feature
+
+    @property
+    def minimum_air_feature(self):
+        return self.minimum_background_feature
+
+    @property
+    def metal_components(self):
+        return self.material_components
+
+    @property
+    def air_components(self):
+        return self.background_components
 
 
 def transmission_metrics(
     coefficient,
+    *,
+    target_phase_degrees: float,
     amplitude_floor: float = 1e-4,
-    target_phase_degrees: float = 180.0,
 ) -> TransmissionMetrics:
     """Report phase and power without hiding failed binary endpoints."""
 
@@ -96,7 +127,7 @@ def density_metrics(
     width = float(np.sum(np.mean(density, axis=1)))
     thickness = float(np.sum(np.mean(density, axis=0)))
     return DensityMetrics(
-        metal_fraction=float(np.mean(density)),
+        material_fraction=float(np.mean(density)),
         gray_fraction=float(np.mean((density > low) & (density < high))),
         effective_area=float(np.sum(density)),
         effective_width=width,
@@ -105,28 +136,51 @@ def density_metrics(
     )
 
 
-def _component_count(mask, periodic_x=True):
+def _periodic_axes(value):
+    axes = tuple(sorted(set(int(axis) for axis in value)))
+    if any(axis not in (0, 1) for axis in axes):
+        raise ValueError("periodic_axes entries must be 0 or 1.")
+    return axes
+
+
+def _component_count(mask, periodic_axes=(0,)):
     mask = np.asarray(mask, dtype=bool)
     if not np.any(mask):
         return 0
-    if periodic_x:
-        padded = np.pad(mask, ((1, 1), (0, 0)), mode="wrap")
-        labels, _ = ndimage.label(padded)
-        center_labels = labels[1:-1, :]
-        return int(np.unique(center_labels[center_labels > 0]).size)
-    _, count = ndimage.label(mask)
-    return int(count)
+    periodic_axes = _periodic_axes(periodic_axes)
+    padded = mask
+    for axis in range(2):
+        pad_width = ((1, 1), (0, 0)) if axis == 0 else ((0, 0), (1, 1))
+        padded = np.pad(
+            padded,
+            pad_width,
+            mode="wrap" if axis in periodic_axes else "edge",
+        )
+    labels, _ = ndimage.label(padded)
+    center = labels[1:-1, 1:-1]
+    return int(np.unique(center[center > 0]).size)
 
 
-def _largest_opening_scale(mask):
+def _largest_opening_scale(mask, periodic_axes=(0,)):
     mask = np.asarray(mask, dtype=bool)
     if not np.any(mask):
         return 0
     limit = min(mask.shape)
+    periodic_axes = _periodic_axes(periodic_axes)
     for scale in range(limit, 0, -1):
         structure = np.ones((scale, scale), dtype=bool)
-        padded = np.pad(mask, ((scale, scale), (0, 0)), mode="wrap")
-        padded = np.pad(padded, ((0, 0), (scale, scale)), mode="edge")
+        padded = mask
+        for axis in range(2):
+            pad_width = (
+                ((scale, scale), (0, 0))
+                if axis == 0
+                else ((0, 0), (scale, scale))
+            )
+            padded = np.pad(
+                padded,
+                pad_width,
+                mode="wrap" if axis in periodic_axes else "edge",
+            )
         opened = ndimage.binary_opening(padded, structure=structure)
         opened = opened[scale:-scale, scale:-scale]
         if np.array_equal(opened, mask):
@@ -136,7 +190,8 @@ def _largest_opening_scale(mask):
 
 def binary_topology_metrics(
     rho_binary,
-    metal_threshold: float = 0.5,
+    material_threshold: float = 0.5,
+    periodic_axes=(0,),
 ) -> BinaryTopologyMetrics:
     """Approximate minimum square feature size and periodic-x connectivity."""
 
@@ -145,26 +200,31 @@ def binary_topology_metrics(
         raise ValueError("rho_binary must be a two-dimensional array.")
     if not np.all(np.isin(density, (0.0, 1.0))):
         raise ValueError("rho_binary must contain only endpoint values 0 and 1.")
-    metal = density >= float(metal_threshold)
-    air = ~metal
+    material = density >= float(material_threshold)
+    background = ~material
     return BinaryTopologyMetrics(
-        metal_fraction=float(np.mean(metal)),
-        air_fraction=float(np.mean(air)),
-        minimum_metal_feature=_largest_opening_scale(metal),
-        minimum_air_feature=_largest_opening_scale(air),
-        metal_components=_component_count(metal),
-        air_components=_component_count(air),
+        material_fraction=float(np.mean(material)),
+        background_fraction=float(np.mean(background)),
+        minimum_material_feature=_largest_opening_scale(
+            material, periodic_axes
+        ),
+        minimum_background_feature=_largest_opening_scale(
+            background, periodic_axes
+        ),
+        material_components=_component_count(material, periodic_axes),
+        background_components=_component_count(background, periodic_axes),
     )
 
 
 def phase_error_degrees(
     coefficient,
-    target_phase_degrees: float = 180.0,
+    target_phase_degrees: float,
 ) -> float:
     """Return the smallest wrapped phase error in degrees."""
 
     return transmission_metrics(
-        coefficient, target_phase_degrees=target_phase_degrees
+        coefficient,
+        target_phase_degrees=target_phase_degrees,
     ).phase_error_degrees
 
 

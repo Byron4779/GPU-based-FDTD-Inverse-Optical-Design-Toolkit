@@ -10,8 +10,11 @@ import math
 
 import numpy as np
 
-from .simulation_3d import Layer3D, _material_name, _positive_finite
-from .simulation_3d import _real_tuple, _yee_coordinates
+from .simulation_3d import Layer3D
+from ._spatial import material_name as _material_name
+from ._spatial import positive_finite as _positive_finite
+from ._spatial import real_tuple as _real_tuple
+from ._spatial import yee_coordinates as _yee_coordinates
 
 
 _TOL = 64 * np.finfo(float).eps

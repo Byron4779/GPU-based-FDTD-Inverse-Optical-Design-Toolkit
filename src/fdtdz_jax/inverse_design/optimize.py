@@ -173,10 +173,23 @@ class BetaStageResult:
     optimization_result: object
     projected_densities: tuple
     gray_fraction: float
-    metal_volume_fraction: float
-    effective_thickness: float
+    metrics: dict
     max_constraint_violation: float
     objective_value: float
+
+    @property
+    def material_volume_fraction(self):
+        return self.metrics.get("volume_fraction", float("nan"))
+
+    @property
+    def metal_volume_fraction(self):
+        """Backward-compatible alias for the generic volume fraction."""
+
+        return self.material_volume_fraction
+
+    @property
+    def effective_thickness(self):
+        return self.metrics.get("effective_thickness", float("nan"))
 
 
 @dataclass(frozen=True)
@@ -206,6 +219,9 @@ class BinaryStepRecord:
     objective_value: float
     penalized_objective: float
     max_constraint_violation: float
+    flip_fraction: float = 0.0
+    material_fill_fraction: float = 0.0
+    latent_update_size: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -236,6 +252,18 @@ class BinaryFlipResult:
     penalized_objective: float
     accepted_flips: tuple
     improved: bool
+    history: tuple = ()
+
+
+@dataclass(frozen=True)
+class BinaryFlipStepRecord:
+    """One accepted exact-binary local-search state."""
+
+    iteration: int
+    accepted_index: int
+    objective_value: float
+    penalized_objective: float
+    binary_densities: tuple
 
 
 def _binary_threshold_vector(problem):
@@ -399,7 +427,7 @@ def minimize_binary_ste(
     history = []
     best = None
 
-    def evaluate_and_record(step):
+    def evaluate_and_record(step, previous=None):
         raw = evaluator(latent)
         objective = float(np.asarray(raw[0], dtype=np.float64))
         objective_gradient = np.asarray(
@@ -423,6 +451,24 @@ def minimize_binary_ste(
             raise FloatingPointError(
                 "binary STE evaluation produced a nonfinite objective or gradient."
             )
+        if previous is None:
+            flip_fraction = 0.0
+            latent_update_size = 0.0
+        else:
+            total = sum(density.size for density in densities)
+            flipped = sum(
+                int(np.count_nonzero(density != previous_density))
+                for density, previous_density in zip(
+                    densities, previous.binary_densities
+                )
+            )
+            flip_fraction = float(flipped / total)
+            latent_update_size = float(
+                np.linalg.norm(latent - previous.latent)
+            )
+        material_fill_fraction = float(np.mean([
+            np.mean(density) for density in densities
+        ]))
         record = BinaryStepRecord(
             step=step,
             latent=latent.copy(),
@@ -430,12 +476,17 @@ def minimize_binary_ste(
             objective_value=objective,
             penalized_objective=loss,
             max_constraint_violation=violation,
+            flip_fraction=flip_fraction,
+            material_fill_fraction=material_fill_fraction,
+            latent_update_size=latent_update_size,
         )
         history.append(record)
         return record, gradient
 
+    previous_record = None
     for step in range(steps + 1):
-        record, gradient = evaluate_and_record(step)
+        record, gradient = evaluate_and_record(step, previous_record)
+        previous_record = record
         if best is None or (
             record.penalized_objective,
             record.max_constraint_violation,
@@ -538,8 +589,19 @@ def binary_flip_local_search(
     current_loss, current_objective, current_violation, current_densities = (
         evaluate(latent)
     )
+    history = [
+        BinaryFlipStepRecord(
+            iteration=0,
+            accepted_index=-1,
+            objective_value=current_objective,
+            penalized_objective=current_loss,
+            binary_densities=tuple(
+                density.copy() for density in current_densities
+            ),
+        )
+    ]
     improved = False
-    for _ in range(iterations):
+    for iteration in range(1, iterations + 1):
         indices = rng.choice(
             latent.size,
             size=min(candidate_count, latent.size),
@@ -567,6 +629,17 @@ def binary_flip_local_search(
         ) = best_candidate[1]
         accepted_flips.append(best_index)
         improved = True
+        history.append(
+            BinaryFlipStepRecord(
+                iteration=iteration,
+                accepted_index=best_index,
+                objective_value=current_objective,
+                penalized_objective=current_loss,
+                binary_densities=tuple(
+                    density.copy() for density in current_densities
+                ),
+            )
+        )
 
     problem.update_design(latent)
     return BinaryFlipResult(
@@ -579,6 +652,7 @@ def binary_flip_local_search(
         penalized_objective=current_loss,
         accepted_flips=tuple(accepted_flips),
         improved=improved,
+        history=tuple(history),
     )
 
 
@@ -588,6 +662,7 @@ def minimize_slsqp_beta_continuation(
     betas: Sequence[float],
     *,
     callback: Optional[Callable[[BetaStageResult], None]] = None,
+    stage_metric_function: Optional[Callable[[tuple], dict]] = None,
     **slsqp_kwargs,
 ) -> BetaContinuationResult:
     """Run hard-constrained SLSQP through increasing projection strengths.
@@ -618,19 +693,25 @@ def minimize_slsqp_beta_continuation(
             np.mean((density > 0.1) & (density < 0.9))
             for density in projected
         ]))
-        metal_fraction = float(np.mean([
-            np.mean(density) for density in projected
-        ]))
-        thickness = float(np.mean([
-            np.sum(np.mean(density, axis=0)) for density in projected
-        ]))
+        metrics = {
+            "volume_fraction": float(np.mean([
+                np.mean(density) for density in projected
+            ])),
+            "gray_fraction": gray_fraction,
+        }
+        if stage_metric_function is not None:
+            custom = stage_metric_function(projected)
+            if not isinstance(custom, dict):
+                raise TypeError(
+                    "stage_metric_function must return a dictionary."
+                )
+            metrics.update(custom)
         stage = BetaStageResult(
             beta=beta,
             optimization_result=result,
             projected_densities=projected,
             gray_fraction=gray_fraction,
-            metal_volume_fraction=metal_fraction,
-            effective_thickness=thickness,
+            metrics=metrics,
             max_constraint_violation=result.max_constraint_violation,
             objective_value=result.objective_value,
         )
@@ -645,6 +726,7 @@ __all__ = [
     "BetaContinuationResult",
     "BetaStageResult",
     "BinaryFlipResult",
+    "BinaryFlipStepRecord",
     "BinaryOptimizationResult",
     "BinaryStepRecord",
     "binary_flip_local_search",

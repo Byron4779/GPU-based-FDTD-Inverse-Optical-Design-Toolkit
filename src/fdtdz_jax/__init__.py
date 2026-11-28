@@ -48,6 +48,7 @@ __all__ = [
 	"MultipoleADEState",
 	"MaterialModel",
 	"MetasurfaceScatteringResult3D",
+	"PeriodicScatteringResult3D",
 	"NumericalReport3D",
 	"MaterialAccuracyReport",
 	"MaterialBandReport3D",
@@ -148,6 +149,7 @@ __all__ = [
 	"run_tmz_scattering_2d",
 	"run_tez_scattering_2d",
 	"run_metasurface_scattering_3d",
+	"run_periodic_scattering_3d",
 	"residual",
 	"simulate_ade",
 	"simulate_multipole_ade",
@@ -177,11 +179,20 @@ __all__ = [
 	"DesignGeometryLimits",
 	"DesignRegion",
 	"InverseDesignProblem",
+	"PlanarDesignRegion3D",
+	"PlanarInverseDesignProblem3D",
+	"PlanarPatternDesignRegion",
+	"PlanarPatternInverseDesignProblem",
 	"ObjectiveQuantity",
 	"ProbeEnergy",
 	"ProbeTrace",
 	"ScalarConstraint",
 	"SingleFrequencyTransmission",
+	"SingleFrequencyAbsorption",
+	"SingleFrequencyReflection",
+	"SingleFrequencyTransmissionPower",
+	"apply_design_3d",
+	"apply_planar_pattern",
 	"binary_straight_through",
 	"binary_flip_local_search",
 	"coefficients_from_design",
@@ -191,20 +202,21 @@ __all__ = [
 	"interpolate_coefficients",
 	"minimize_lbfgsb",
 	"minimize_binary_ste",
+	"minimize_planar_binary_ste",
 	"minimize_slsqp",
-	"phase_180_constraints",
-	"aspect_ratio_constraints",
+	"phase_constraints",
 	"binary_topology_metrics",
 	"density_metrics",
-	"effective_area_constraints",
-	"effective_thickness_constraints",
+	"material_volume_fraction_constraints",
 	"metal_volume_fraction_constraints",
 	"minimize_slsqp_beta_continuation",
 	"phase_error_degrees",
 	"single_frequency_amplitude",
-	"sparse_random_design",
+	"single_frequency_plane_amplitude",
 	"tanh_projection",
 	"transmission_metrics",
+	"build_planar_pattern_problem",
+	"evaluate_planar_scattering",
 ]
 
 def __getattr__(name: str):
@@ -266,7 +278,8 @@ def __getattr__(name: str):
 		from . import jax_yee_ade_2d_tez
 		return getattr(jax_yee_ade_2d_tez, name)
 	if name in {
-		"MetasurfaceScatteringResult3D", "run_metasurface_scattering_3d"
+		"MetasurfaceScatteringResult3D", "PeriodicScatteringResult3D",
+		"run_metasurface_scattering_3d", "run_periodic_scattering_3d"
 	}:
 		from . import scattering_workflow_3d
 		return getattr(scattering_workflow_3d, name)
@@ -367,20 +380,29 @@ def __getattr__(name: str):
 	if name in {
 		"DesignConstraint", "DesignGeometryLimits", "DesignParameters",
 		"DesignRegion", "InverseDesignProblem",
+		"PlanarDesignRegion3D", "PlanarInverseDesignProblem3D",
+		"PlanarPatternDesignRegion", "PlanarPatternInverseDesignProblem",
 		"ObjectiveQuantity", "ProbeEnergy", "ProbeTrace", "ScalarConstraint",
+		"SingleFrequencyAbsorption", "SingleFrequencyReflection",
 		"SingleFrequencyTransmission",
+		"SingleFrequencyTransmissionPower",
+		"apply_design_3d",
+		"apply_planar_pattern",
 		"binary_flip_local_search",
+		"build_planar_pattern_problem",
 		"binary_straight_through",
 		"coefficients_from_design", "conic_filter", "cylindrical_filter",
 		"gaussian_filter", "interpolate_coefficients", "minimize_binary_ste",
+		"evaluate_planar_scattering",
+		"minimize_planar_binary_ste",
 		"minimize_lbfgsb",
-		"minimize_slsqp", "phase_180_constraints",
-		"aspect_ratio_constraints", "binary_topology_metrics", "density_metrics",
-		"effective_area_constraints", "effective_thickness_constraints",
+		"minimize_slsqp", "phase_constraints",
+		"binary_topology_metrics", "density_metrics",
+		"material_volume_fraction_constraints",
 		"metal_volume_fraction_constraints",
 		"minimize_slsqp_beta_continuation", "phase_error_degrees",
-		"single_frequency_amplitude",
-		"sparse_random_design", "tanh_projection", "transmission_metrics"
+		"single_frequency_amplitude", "single_frequency_plane_amplitude",
+		"tanh_projection", "transmission_metrics"
 	}:
 		from . import inverse_design
 		return getattr(inverse_design, name)

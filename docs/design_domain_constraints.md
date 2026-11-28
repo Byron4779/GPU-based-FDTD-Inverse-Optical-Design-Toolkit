@@ -15,20 +15,20 @@ Jacobians are appended to the same SLSQP equality/inequality vectors.
 
 ```python
 from fdtdz_jax import (
-    effective_thickness_constraints,
-    metal_volume_fraction_constraints,
+    material_volume_fraction_constraints,
 )
+from examples.inverse_design_2d_gold import effective_thickness_constraints
 
 design_constraints = (
-    *metal_volume_fraction_constraints(minimum=0.0, maximum=0.4),
+    *material_volume_fraction_constraints(minimum=0.0, maximum=0.4),
     *effective_thickness_constraints(minimum=2.0, maximum=4.0),
 )
 ```
 
-The volume fraction is `mean(rho_projected)`. Effective thickness is
-`sum_y(mean_x(rho_projected))`, in grid cells. Effective area and aspect-ratio
-constraint factories are also available. No constraint is added to the
-objective as a weighted penalty.
+The material volume fraction is `mean(rho_projected)`. The gold-air example
+also defines effective thickness, effective area and aspect-ratio constraints
+for its specific wire-grid orientation. No constraint is added to the objective
+as a weighted penalty.
 
 With multiple design regions, each design constraint is evaluated once per
 region. Constraint names therefore include a region suffix in optimizer
@@ -61,8 +61,9 @@ the source and both probe lines. The density array shape remains fixed.
 
 `minimize_slsqp_beta_continuation` rebuilds the differentiable material and
 constraint evaluator at each beta, continues from the previous density, and
-records objective, constraint violation, gray fraction, volume, and effective
-thickness:
+records objective, constraint violation, gray fraction and material volume.
+An optional `stage_metric_function` lets a device example add its own metrics,
+such as effective thickness:
 
 ```python
 continuation = minimize_slsqp_beta_continuation(

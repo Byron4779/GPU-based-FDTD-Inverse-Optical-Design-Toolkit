@@ -17,14 +17,15 @@ from fdtdz_jax.inverse_design import InverseDesignProblem
 from fdtdz_jax.inverse_design import SingleFrequencyTransmission
 from fdtdz_jax.inverse_design import binary_topology_metrics
 from fdtdz_jax.inverse_design import density_metrics
-from fdtdz_jax.inverse_design import effective_thickness_constraints
-from fdtdz_jax.inverse_design import metal_volume_fraction_constraints
+from fdtdz_jax.inverse_design import material_volume_fraction_constraints
 from fdtdz_jax.inverse_design import minimize_slsqp
 from fdtdz_jax.inverse_design import minimize_slsqp_beta_continuation
-from fdtdz_jax.inverse_design import phase_180_constraints
+from fdtdz_jax.inverse_design import phase_constraints
 from fdtdz_jax.inverse_design import single_frequency_amplitude
-from fdtdz_jax.inverse_design import sparse_random_design
 from fdtdz_jax.inverse_design import transmission_metrics
+from examples.inverse_design_2d_gold import effective_thickness_constraints
+from examples.inverse_design_2d_gold import phase_180_constraints
+from examples.inverse_design_2d_gold import sparse_random_design
 from fdtdz_jax.materials import Lossless
 from fdtdz_jax.metasurface_2d import gaussian_sine_pulse
 from fdtdz_jax.yee_ade_2d import prepare_material_grid_2d
@@ -140,7 +141,7 @@ def test_phase_180_constraints_reject_wrong_phase_zero_field_and_gain():
     assert wrong_phase[1] > 0.0
 
     zero_field = values(0.0 + 0.0j)
-    assert zero_field[0] == pytest.approx(1.0)
+    assert zero_field[0] == pytest.approx(2.0)
     assert zero_field[1] < 0.0
 
     imaginary_residual = values(-0.9 + 0.01j)
@@ -148,6 +149,12 @@ def test_phase_180_constraints_reject_wrong_phase_zero_field_and_gain():
 
     too_much_power = values(-1.01 + 0.0j)
     assert too_much_power[2] < 0.0
+
+
+def test_generic_phase_constraint_accepts_any_target_phase():
+    constraints = phase_constraints(target_phase_degrees=90.0)
+    assert constraints[0].function(1.0j) == pytest.approx(0.0)
+    assert constraints[0].function(-1.0) == pytest.approx(1.0)
 
 
 def test_slsqp_preserves_phase_constraint_while_maximizing_reward():
@@ -233,7 +240,7 @@ def test_problem_precomputes_reference_and_exposes_constraint_jacobians():
 
 def test_projected_density_constraints_are_appended_to_jacobian():
     constraints = (
-        *metal_volume_fraction_constraints(minimum=0.1, maximum=0.6),
+        *material_volume_fraction_constraints(minimum=0.1, maximum=0.6),
         *effective_thickness_constraints(minimum=0.2, maximum=2.0),
     )
     problem = _build_reference_problem(design_constraints=constraints)
@@ -252,8 +259,8 @@ def test_projected_density_constraints_are_appended_to_jacobian():
     assert np.asarray(inequality).shape == (2 + 4,)
     assert np.asarray(inequality_jacobian).shape == (6, rho.size)
     assert problem.constraint_names("ineq")[-4:] == (
-        "metal_volume_fraction_min[region=0]",
-        "metal_volume_fraction_max[region=0]",
+        "material_volume_fraction_min[region=0]",
+        "material_volume_fraction_max[region=0]",
         "effective_thickness_min[region=0]",
         "effective_thickness_max[region=0]",
     )
@@ -280,12 +287,15 @@ def test_sparse_seed_and_validation_metrics():
     assert design.shape == (32, 8)
     assert 0.15 < np.mean(design) < 0.45
     density = density_metrics(design)
-    assert density.metal_fraction == pytest.approx(np.mean(design))
+    assert density.material_fraction == pytest.approx(np.mean(design))
     assert density.effective_thickness == pytest.approx(
         np.sum(np.mean(design, axis=0))
     )
 
-    transmission = transmission_metrics(-0.4 + 0.0j)
+    transmission = transmission_metrics(
+        -0.4 + 0.0j,
+        target_phase_degrees=180.0,
+    )
     assert transmission.phase_error_degrees == pytest.approx(0.0)
     assert transmission.phase_residual == pytest.approx(0.0)
     assert transmission.transmittance == pytest.approx(0.16)
@@ -293,8 +303,8 @@ def test_sparse_seed_and_validation_metrics():
     metal_block = np.zeros((6, 4))
     metal_block[1:3, 1:3] = 1.0
     topology = binary_topology_metrics(metal_block)
-    assert topology.metal_components == 1
-    assert topology.minimum_metal_feature >= 1
+    assert topology.material_components == 1
+    assert topology.minimum_material_feature >= 1
 
 
 def test_beta_continuation_retains_stage_history():
@@ -342,7 +352,9 @@ def test_beta_continuation_retains_stage_history():
 
     assert [stage.beta for stage in continuation.stages] == [2.0, 4.0, 8.0]
     assert continuation.final_optimization_result.success
-    assert continuation.final_stage.metal_volume_fraction == pytest.approx(0.5)
+    assert continuation.final_stage.material_volume_fraction == pytest.approx(
+        0.5
+    )
 
 
 def test_constrained_jacobian_matches_finite_difference():
@@ -438,12 +450,12 @@ def test_800nm_notebook_uses_constrained_phase_objective():
     assert "target_wavelength_m = 800e-9" in source
     assert 'read_material(gold_material_file, "gold")' in source
     assert "SingleFrequencyTransmission" in source
-    assert "phase_180_constraints" in source
+    assert "from examples.inverse_design_2d_gold.constraints import" in source
     assert "minimize_binary_ste" in source
     assert "binary_material=True" in source
     assert "binary_flip_local_search" in source
     assert "PHASE_TOLERANCE_DEG" in source
-    assert "metal_volume_fraction_constraints" in source
+    assert "material_volume_fraction_constraints" in source
     assert "effective_thickness_constraints" in source
     assert "binary_topology_metrics" in source
     assert "periodic_axes=(0,)" in source
